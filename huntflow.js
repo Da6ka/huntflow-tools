@@ -6,6 +6,7 @@
  * Reads ACCOUNT_ID from env (HUNTFLOW_ACCOUNT_ID) and tokens from:
  *   1. macOS Keychain (service: huntflow-access-token / huntflow-refresh-token, account: huntflow), or
  *   2. ~/.huntflow/tokens.json — { "access_token": "...", "refresh_token": "..." }
+ *   3. env HUNTFLOW_ACCESS_TOKEN / HUNTFLOW_REFRESH_TOKEN (fallback for cloud runs; a refreshed pair is saved to the file, which wins next time)
  *
  * Usage:
  *   node huntflow.js me                              - current user
@@ -14,7 +15,7 @@
  *   node huntflow.js pipeline <vacancy_id> [sid]     - candidates in vacancy pipeline (optional stage filter)
  *   node huntflow.js applicant <id>                  - applicant details
  *   node huntflow.js resume <applicant_id>           - applicant resume(s)
- *   node huntflow.js logs <applicant_id>             - applicant pipeline history
+ *   node huntflow.js logs <applicant_id> [--page <n>] - applicant pipeline history
  *   node huntflow.js comments <applicant_id>         - comments on an applicant
  *   node huntflow.js comment <aid> <text> [--vacancy <vid>]  - add a comment
  *   node huntflow.js statuses                        - pipeline stages
@@ -127,21 +128,29 @@ function writeTokenFile(tokens) {
 function getAccessToken() {
   return getFromKeychain('huntflow-access-token')
       || (readTokenFile() || {}).access_token
+      || process.env.HUNTFLOW_ACCESS_TOKEN
       || null;
 }
 
 function getRefreshToken() {
   return getFromKeychain('huntflow-refresh-token')
       || (readTokenFile() || {}).refresh_token
+      || process.env.HUNTFLOW_REFRESH_TOKEN
       || null;
 }
 
 async function refreshTokens() {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) throw new Error('No refresh token (set keychain or ~/.huntflow/tokens.json)');
+  if (!refreshToken) throw Object.assign(new Error('No refresh token (set keychain or ~/.huntflow/tokens.json)'), { authExpired: true });
 
   const body = JSON.stringify({ refresh_token: refreshToken });
-  const data = await rawRequest('/token/refresh', 'POST', body, false);
+  let data;
+  try {
+    data = await rawRequest('/token/refresh', 'POST', body, false);
+  } catch (err) {
+    if ([400, 401, 403].includes(err.status) || isTokenNotFound(err)) err.authExpired = true;
+    throw err;
+  }
 
   const savedAccess = saveToKeychain('huntflow-access-token', data.access_token);
   const savedRefresh = saveToKeychain('huntflow-refresh-token', data.refresh_token);
@@ -304,7 +313,9 @@ async function cmdResume(applicantId) {
   return { items };
 }
 
-async function cmdLogs(applicantId) { return api(acct(`/applicants/${num(applicantId)}/logs`)); }
+async function cmdLogs(applicantId, page = null) {
+  return api(acct(`/applicants/${num(applicantId)}/logs${page ? `?page=${num(page)}` : ''}`));
+}
 async function cmdComments(applicantId) { return api(acct(`/applicants/${num(applicantId)}/logs?type=COMMENT`)); }
 
 // Comments are journal entries (POST .../logs). Without `vacancy` it is a personal
@@ -841,14 +852,20 @@ async function main() {
               if (d.area) console.log(`Area: ${d.area.name || d.area}`);
             }
             if (ext.auth_type) console.log(`Source: ${ext.auth_type}`);
+            // Names only: file urls are signed links.
+            if (ext.files && ext.files.length) console.log(`Files: ${ext.files.map(f => f.name).join(', ')}`);
+            if (ext.data && ext.data.body) console.log(`\n${ext.data.body}`);
           });
           return;
         }
         break;
 
       case 'logs':
-        if (!filteredArgs[1]) { console.error('Usage: logs <applicant_id>'); process.exit(1); }
-        result = await cmdLogs(filteredArgs[1]);
+        if (!filteredArgs[1]) { console.error('Usage: logs <applicant_id> [--page <n>]'); process.exit(1); }
+        {
+          const pi = args.indexOf('--page');
+          result = await cmdLogs(filteredArgs[1], pi >= 0 ? args[pi + 1] : null);
+        }
         if (!jsonMode) {
           if (!result.items || !result.items.length) { console.log('No records'); return; }
           result.items.forEach(log => {
@@ -1028,7 +1045,7 @@ Set HUNTFLOW_ACCOUNT_ID env var, then:
   applicant <id>                  Applicant details
   questionary <applicant_id>      Applicant questionary custom fields (Location, LinkedIn, GitHub, ...)
   resume <applicant_id>           Applicant resume(s)
-  logs <applicant_id>             Applicant pipeline history
+  logs <applicant_id> [--page <n>]  Applicant pipeline history (30 per page)
   comments <applicant_id>         Comments on an applicant
   comment <applicant_id> <text> [--vacancy <vid>]   Add a comment (personal note without --vacancy; no edit or delete)
   statuses                        Pipeline stages
@@ -1063,7 +1080,7 @@ Flags:
     if (jsonMode) console.log(JSON.stringify(result, null, 2));
   } catch (err) {
     const title = err && err.body && err.body.errors && err.body.errors[0] && err.body.errors[0].title;
-    const authFail = title === 'error.robot_token.not_found';
+    const authFail = err.authExpired || isTokenNotFound(err) || title === 'error.robot_token.not_found';
 
     if (jsonMode) {
       // Emit a parseable error on stderr so `--json` consumers get structured
@@ -1076,11 +1093,11 @@ Flags:
       process.exit(authFail ? 2 : 1);
     }
 
+    if (authFail) {
+      console.error('Huntflow token is invalid or expired. Regenerate your API token in Huntflow, then run setup.sh to store the new pair.');
+      process.exit(2);
+    }
     if (err && err.body) {
-      if (authFail) {
-        console.error('Huntflow token is invalid or expired. Regenerate your API token in Huntflow, then run setup.sh to store the new pair.');
-        process.exit(2); // 2 = auth/token failure, distinct from generic errors
-      }
       console.error(`Error ${err.status}:`, JSON.stringify(err.body, null, 2));
     } else {
       console.error('Error:', err.message || err);

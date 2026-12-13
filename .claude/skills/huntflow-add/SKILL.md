@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Bash, this repo's huntflow.js and add_applicant.py on the machine, and Huntflow API credentials (see the README "Quick start"). Without them the skill can draft and plan, but every write step fails.
 metadata:
   author: Da6ka
-  version: "1.7.3"
+  version: "1.10.0"
 ---
 
 # huntflow-add
@@ -19,6 +19,15 @@ Tag, source, status and vacancy IDs are per-account. Look them up with
 guessing. If `~/.claude/huntflow-local.md` exists, read it first: it holds this
 user's account notes (IDs, team rules) and applies on top of everything below.
 
+## Confirm writes
+
+Complete account-wide dedupe and show the concrete intake plan before asking for
+confirmation of uploads or Huntflow writes. `add_applicant.py --dry-run` still
+uploads the CV for parsing; it is not an offline preview. Extract CV text locally
+for a plan before upload authorization. `huntflow.js add` has no dry-run flag.
+After a partial failure, read the state and identify any created applicant before
+retrying. Never repeat creation blindly.
+
 ## Pick the path first
 
 | Situation | Command |
@@ -29,9 +38,14 @@ user's account notes (IDs, team rules) and applies on top of everything below.
 `huntflow.js add` already applies the default tag, resolves the LinkedIn source,
 writes questionary fields and links the vacancy in one call. `add_applicant.py`
 uploads and parses the CV and links the vacancy. It sets tag and source only when
-you pass `--tag-id` and `--source-id` (plus `--linkedin`, `--github`, `--location`,
-`--email2` for questionary fields); without those flags it skips both, and you
-make the separate calls below.
+you pass `--tag-id` and `--source-id` (plus `--linkedin`, `--github`, `--telegram`,
+`--location`, `--email2` for questionary fields); without those flags it skips
+both, and you make the separate calls below.
+
+It also attaches the CV file to the vacancy-link log entry unless you pass
+`--no-link-files`, so the PDF shows up a second time in the vacancy history next
+to the comment. The CV is already on the card; pass the flag by default. Put an
+application message or its source (channel, handle, date) in `--comment`.
 
 Applications that arrive by email from a website form: use
 `huntflow-site-applications` instead.
@@ -39,11 +53,18 @@ Applications that arrive by email from a website form: use
 ## Step 1: dedupe before creating anything
 
 ```bash
-node ~/.claude/utils/huntflow.js search "First Last" --json
+node ~/.claude/utils/huntflow.js search "<email>" --json
+node ~/.claude/utils/huntflow.js search "<phone>" --json
+node ~/.claude/utils/huntflow.js search "Last" --json
 ```
 
+Search each contact you have (email exact, phone), then the surname. A name-only
+search misses a person who applied under a variant spelling or a changed
+surname; a contact match does not.
+
 Search account-wide, not just the target vacancy. If a match comes back, stop
-and report it rather than creating a second record. A person who mass-applied to
+and report it rather than creating a second record. A matching email or phone
+is the same person even when the name differs. A person who mass-applied to
 several roles already exists.
 
 ## Step 2a: add without a CV
@@ -66,7 +87,7 @@ Defaults that are already correct — do not pass them explicitly:
 ## Step 2b: add with a CV
 
 ```bash
-python3 ~/.claude/utils/add_applicant.py --cv <path.pdf> --vacancy-id <vid> --status-id <sid>
+python3 ~/.claude/utils/add_applicant.py --cv <path.pdf> --vacancy-id <vid> --status-id <sid> --no-link-files
 ```
 
 For a LinkedIn candidate the CV should be LinkedIn's own **Save to PDF** export
@@ -122,15 +143,35 @@ It works with three roles, resolved from `huntflow.js statuses`:
 
 Default flow, used when the local notes file does not describe another:
 
-- **Never move intake → reject directly.** The sequence is always
-  intake → contacted → reject, for real vacancies and for any "parking" pool.
-- **Never move anyone to reject on your own initiative.** Stop at contacted and
-  leave them there. Contacted means "the decline has been written to them", so
-  the reject step waits until the recruiter has actually sent it, including when
-  they say "reject them". Ask.
+- Use intake, then contacted, then reject unless the recruiter confirms an
+  exception to the team flow.
+- A draft is not contact. Move to contacted only with evidence that a message
+  was actually sent and with confirmation of the stage update.
+- Never reject on your own initiative. If team rules require a sent decline
+  and the recruiter's go-ahead, verify both before the rejection move. Ask for
+  any missing decision or rejection reason.
 
 A team with a different flow (no contacted stage, or a different order) says so in
 the local notes file, which wins over this default.
+
+### Move an existing applicant
+
+With `HUNTFLOW_ACCOUNT_ID` set for the intended account, use
+`huntflow.js vacancies --open` to find the open vacancy ID and
+`huntflow.js statuses` to identify the target stage ID. For a confirmed
+rejection, look up the agreed reason ID with `huntflow.js rejections`.
+
+After the recruiter confirms the move, run:
+
+```bash
+node ~/.claude/utils/huntflow.js move <applicant_id> <vacancy_id> <stage_id> [rejection_id]
+node ~/.claude/utils/huntflow.js logs <applicant_id> --json
+```
+
+Omit the optional reason ID for an ordinary stage change. In the new log
+entry for the intended vacancy, verify that `status` matches the target stage
+ID and, for a rejection, that `rejection_reason` matches the agreed reason ID.
+The plain-text log shows only the date, event type and comment.
 
 ## Step 3: verify, then report
 

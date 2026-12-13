@@ -2,13 +2,39 @@
 
 ## Unreleased
 
-### Changed
+- `huntflow.js` retries once after a token-specific 404 and reports missing or rejected refresh credentials as `auth_expired` (exit 2).
 
-- `huntflow.js` now refreshes the access token on Huntflow's `404 error.robot_token.not_found` as well as on 401, so an expired access token with a live refresh token self-heals. Other 404s (missing applicant/vacancy) still just surface.
-- `huntflow-add` skill: do not `Read` CV PDFs (a single read returned ~900K characters of tool output); use `pdftotext` and read the text only.
+- Document how to move an existing applicant in the Claude Code skill and verify the stage and rejection reason in the JSON log.
+
+## v1.10.0 - 2026-11-03
 
 ### Added
 
+- Codex versions of `huntflow-add` and `huntflow-site-applications` in `.agents/skills`, with UI metadata, existing CLI authentication and account-note fallback.
+- Skill validation now covers both runtime directories and Codex interface metadata, with offline regression checks in CI.
+- README installation and usage instructions for Codex alongside Claude Code.
+
+### Changed
+
+- Shared skill instructions now require confirmation before uploads and writes, distinguish drafts from sent contact, and use available attachment tools before browser downloads. Gmail search dates are independent of Huntflow pagination.
+- Document that `add_applicant.py --dry-run` uploads the CV for parsing; `huntflow.js add` has no dry-run mode. Clarify that token environment fallback belongs to the Node helper.
+- `huntflow.js`: when neither the Keychain nor `~/.huntflow/tokens.json` has tokens, falls back to the `HUNTFLOW_ACCESS_TOKEN` / `HUNTFLOW_REFRESH_TOKEN` env vars (for cloud runs where setup scripts cannot see them). A refreshed pair is still saved to the file, which wins on the next call.
+
+## v1.9.0 — 2026-10-24
+
+### Fixed
+
+- **`huntflow.js resume <applicant_id>`**: the default output printed only position, area and source, so a CV with a parsed text looked empty unless `--json` was passed. It now also prints the attached file names and the resume text.
+
+### Changed
+
+- `huntflow-add` skill: the dedupe step now searches by email and phone, then surname, not by name alone. A contact match is the same person even when the surname differs.
+- `huntflow-add` skill: do not `Read` CV PDFs (a single read returned ~900K characters of tool output); use `pdftotext` and read the text only.
+- `huntflow-add` skill: document that `add_applicant.py` attaches the CV to the vacancy-link log entry unless `--no-link-files` is passed, list `--telegram`, and point application text to `--comment`.
+
+### Added
+
+- **`huntflow.js logs <applicant_id> --page <n>`**: `logs` returned only the newest 30 entries, so the history of an applicant with more entries was silently truncated. `--page` reads the older pages (`total_pages` is in the `--json` output).
 - **`huntflow.js questionary <applicant_id>`**: reads an applicant's questionary custom fields (Location, LinkedIn, GitHub, 2nd email, personal sites). These are not in the `applicant` summary, so until now there was no way to read them from the CLI. Default output labels each field by its account title; `--json` returns the raw API object.
 
 ## v1.8.0 — 2026-10-02
