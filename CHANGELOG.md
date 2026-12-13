@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `huntflow.js` retries once after a token-specific 404 and reports missing or rejected refresh credentials as `auth_expired` (exit 2).
+
 - Document how to move an existing applicant in the Claude Code skill and verify the stage and rejection reason in the JSON log.
 
 ## v1.10.0 - 2026-11-03

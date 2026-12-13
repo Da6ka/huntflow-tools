@@ -141,10 +141,16 @@ function getRefreshToken() {
 
 async function refreshTokens() {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) throw new Error('No refresh token (set keychain or ~/.huntflow/tokens.json)');
+  if (!refreshToken) throw Object.assign(new Error('No refresh token (set keychain or ~/.huntflow/tokens.json)'), { authExpired: true });
 
   const body = JSON.stringify({ refresh_token: refreshToken });
-  const data = await rawRequest('/token/refresh', 'POST', body, false);
+  let data;
+  try {
+    data = await rawRequest('/token/refresh', 'POST', body, false);
+  } catch (err) {
+    if ([400, 401, 403].includes(err.status) || isTokenNotFound(err)) err.authExpired = true;
+    throw err;
+  }
 
   const savedAccess = saveToKeychain('huntflow-access-token', data.access_token);
   const savedRefresh = saveToKeychain('huntflow-refresh-token', data.refresh_token);
@@ -205,16 +211,21 @@ function rawRequest(path, method = 'GET', body = null, useAuth = true, tokenOver
   });
 }
 
+function isTokenNotFound(err) {
+  const errors = err && err.status === 404 && err.body && err.body.errors;
+  return Array.isArray(errors) && errors.some(e => e && e.title === 'error.robot_token.not_found');
+}
+
 async function api(path, method = 'GET', body = null) {
   try {
     return await rawRequest(path, method, body);
   } catch (err) {
-    // Auto-refresh only on 401. Huntflow returns 401 for a recognized-but-expired
-    // token (the normal refresh trigger). A malformed/corrupt token is unknown to
-    // the server and comes back as 404 instead — that does NOT self-heal here, it
-    // just surfaces the error. Atomic token writes (writeTokenFile) are what keep a
-    // partial write from ever leaving such a corrupt token behind.
-    if (err && err.status === 401) {
+    // Auto-refresh on 401 (Huntflow's normal expired-token answer) and on the
+    // 404 error.robot_token.not_found it returns for an expired/unknown access
+    // token. Other 404s (a missing applicant, vacancy...) must not trigger it.
+    // Atomic token writes (writeTokenFile) keep a partial write from ever
+    // leaving a corrupt token behind.
+    if (err && (err.status === 401 || isTokenNotFound(err))) {
       const newToken = await refreshTokens();
       // Use the freshly issued token directly; re-reading storage can return a
       // stale Keychain value if the write fell back to the token file.
@@ -1069,7 +1080,7 @@ Flags:
     if (jsonMode) console.log(JSON.stringify(result, null, 2));
   } catch (err) {
     const title = err && err.body && err.body.errors && err.body.errors[0] && err.body.errors[0].title;
-    const authFail = title === 'error.robot_token.not_found';
+    const authFail = err.authExpired || isTokenNotFound(err) || title === 'error.robot_token.not_found';
 
     if (jsonMode) {
       // Emit a parseable error on stderr so `--json` consumers get structured
@@ -1082,11 +1093,11 @@ Flags:
       process.exit(authFail ? 2 : 1);
     }
 
+    if (authFail) {
+      console.error('Huntflow token is invalid or expired. Regenerate your API token in Huntflow, then run setup.sh to store the new pair.');
+      process.exit(2);
+    }
     if (err && err.body) {
-      if (authFail) {
-        console.error('Huntflow token is invalid or expired. Regenerate your API token in Huntflow, then run setup.sh to store the new pair.');
-        process.exit(2); // 2 = auth/token failure, distinct from generic errors
-      }
       console.error(`Error ${err.status}:`, JSON.stringify(err.body, null, 2));
     } else {
       console.error('Error:', err.message || err);

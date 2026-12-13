@@ -79,9 +79,7 @@ Two unrelated auth schemes coexist, matching the two APIs in play:
   directly — not by re-reading storage, since a Keychain write can silently
   fall back to the token file and a re-read would then return the stale
   Keychain value.
-- A 404 (not 401) means the server doesn't recognize the token at all
-  (malformed/corrupt) — this is treated as unrecoverable and surfaced as-is,
-  not retried, since refreshing a token the server never issued can't help.
+- On a 404 containing `error.robot_token.not_found`, the Node CLI also attempts one refresh. Other 404s pass through. The Python CLI only refreshes on 401.
 - `setup.sh` is the only way tokens get written for local/interactive use; it
   prompts interactively (hidden input) and never accepts tokens as CLI args,
   so they never land in shell history or `ps`.

@@ -33,6 +33,8 @@ if (cd "$DIR" && python3 test_parse.py >/dev/null 2>&1); then ok "CV contact rec
 if (cd "$DIR" && node test_huntflow.js >/dev/null 2>&1); then ok "huntflow.js arg parsing + formatters"; else bad "huntflow.js unit tests"; fi
 if (cd "$DIR" && node test_add_resume.js >/dev/null 2>&1); then ok "add_resume.js filename escaping + token warning"; else bad "add_resume.js unit tests"; fi
 
+if node "$DIR/test_token_refresh.js"; then ok "huntflow.js token refresh"; else bad "huntflow.js token refresh"; fi
+
 echo "== Live read-only checks =="
 
 if [[ -z "${HUNTFLOW_ACCOUNT_ID:-}" ]]; then

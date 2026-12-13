@@ -363,7 +363,7 @@ node add_resume.js 500001 cv.pdf --keep-temp
 The Huntflow API uses short-lived access tokens (about 5 minutes) and long-lived refresh tokens (about 14 days). The tools:
 
 1. Read the access token from the macOS Keychain, then `~/.huntflow/tokens.json`. `huntflow.js` also falls back to the `HUNTFLOW_ACCESS_TOKEN` env var (the refresh token likewise); `add_applicant.py` does not have that environment fallback.
-2. On a 401, call `POST /token/refresh` with the refresh token.
+2. On a 401, call `POST /token/refresh` with the refresh token. The Node CLI also refreshes on a 404 containing `error.robot_token.not_found`. If refresh credentials are missing or rejected, it exits with code 2 and reports `auth_expired` in JSON mode.
 3. Save the new pair back to the same place.
 
 If you see "No refresh token" or "Token refresh failed", create a new token pair in Huntflow (step 2 of the quick start) and rerun `./setup.sh`.
