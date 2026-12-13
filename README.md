@@ -131,6 +131,8 @@ Adds candidates from any source: a LinkedIn profile, a spreadsheet row, a shortl
 
 It finds your stages by role, not by name, so custom or non-English stage names work: the first stage is where candidates land, the reject stage is the one Huntflow marks as trash, and the "contacted" stage comes from your notes file (or it asks). Its default flow is intake, then contacted, then reject, with any exception confirmed by the recruiter. A contacted stage needs evidence of an actual message, not a saved draft; rejection waits for the team's required confirmation. If your team works differently, say so in your [own notes file](#your-own-account-notes). The details of what the Huntflow API silently ignores are in the skill's `SKILL.md`.
 
+For an approved stage change, use `move` and verify the vacancy, stage and any rejection reason in `logs <applicant_id> --json`.
+
 ### The `huntflow-site-applications` skill
 
 Loads job applications that arrive by email from a form on your website. It takes the letters from the last 30 days from your Gmail inbox, checks each person against Huntflow, downloads the CV, adds the new ones with source, tag and vacancy, marks the emails as read, and reports who is already in Huntflow but never got a reply.
