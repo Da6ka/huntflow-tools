@@ -154,6 +154,25 @@ Default flow, used when the local notes file does not describe another:
 A team with a different flow (no contacted stage, or a different order) says so in
 the local notes file, which wins over this default.
 
+### Move an existing applicant
+
+With `HUNTFLOW_ACCOUNT_ID` set for the intended account, use
+`huntflow.js vacancies --open` to find the open vacancy ID and
+`huntflow.js statuses` to identify the target stage ID. For a confirmed
+rejection, look up the agreed reason ID with `huntflow.js rejections`.
+
+After the recruiter confirms the move, run:
+
+```bash
+node ~/.claude/utils/huntflow.js move <applicant_id> <vacancy_id> <stage_id> [rejection_id]
+node ~/.claude/utils/huntflow.js logs <applicant_id> --json
+```
+
+Omit the optional reason ID for an ordinary stage change. In the new log
+entry for the intended vacancy, verify that `status` matches the target stage
+ID and, for a rejection, that `rejection_reason` matches the agreed reason ID.
+The plain-text log shows only the date, event type and comment.
+
 ## Step 3: verify, then report
 
 Read every record back — a 200 is not proof, given gotcha 1.
