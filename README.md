@@ -159,7 +159,7 @@ It was built around one team's form email, so expect to adapt it. At the start i
 | `rejections` | Rejection reason catalog |
 | `move <aid> <vid> <sid> [rid]` | Move applicant to a stage, optional rejection ID |
 | `create-vacancy <position> --deadline <YYYY-MM-DD>` | Create a vacancy |
-| `close <vid> [reason_id]` | Close a vacancy (optional close reason ID) |
+| `close <vid> [reason_id]` | Close a vacancy and verify its state. If a reason ID is supplied, verify it in the latest vacancy log. |
 | `update-contacts <id> [--email <addr>] [--phone <num>]` | Set email and/or phone on an existing applicant |
 | `update-vacancy <id>` | Update a vacancy (partial: only the fields you pass change) |
 | `close-reasons` | Vacancy close reason catalog |

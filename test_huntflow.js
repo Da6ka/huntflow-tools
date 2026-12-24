@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { parseAddOpts, parseUpdateContactsOpts, parseCommentOpts, formatVacancy, formatApplicant, formatPipelineApplicant, parseSearchOpts, formatCoworker, num, splitArgs } = require('./huntflow.js');
+const { cmdClose, parseAddOpts, parseUpdateContactsOpts, parseCommentOpts, formatVacancy, formatApplicant, formatPipelineApplicant, parseSearchOpts, formatCoworker, num, splitArgs } = require('./huntflow.js');
 
 test('parseUpdateContactsOpts: applicant id plus --email and --phone', () => {
   const o = parseUpdateContactsOpts(['5', '--email', 'a@b.c', '--phone', '+1 555']);
@@ -138,4 +138,32 @@ test('splitArgs: known flags are stripped, text after -- is kept literally', () 
   const b = splitArgs(['vacancies', '--open', '--json']);
   assert.deepStrictEqual(b.filteredArgs, ['vacancies']);
   assert.strictEqual(b.jsonMode, true);
+});
+
+test('close posts the reason and checks the latest log before reporting success', async () => {
+  const vacancy = { id: 42, state: 'CLOSED' };
+  const calls = [];
+  let saved = 15;
+  async function request(path, method = 'GET', body) {
+    calls.push([path.split('/vacancies/')[1], method, body && JSON.parse(body)]);
+    if (method === 'POST') return null;
+    if (path.endsWith('/logs')) return { items: [
+      { state: 'CLOSED', account_vacancy_close_reason: saved },
+      { state: 'CLOSED', account_vacancy_close_reason: 15 },
+    ] };
+    return vacancy;
+  }
+  assert.strictEqual(await cmdClose('42', '15', request), vacancy);
+  assert.deepStrictEqual(calls, [
+    ['42/state/close', 'POST', { account_vacancy_close_reason: 15 }],
+    ['42', 'GET', undefined],
+    ['42/logs', 'GET', undefined],
+  ]);
+  saved = null;
+  await assert.rejects(cmdClose('42', '15', request), /reason was not confirmed/);
+  calls.length = 0;
+  await assert.rejects(cmdClose('42', '15x', request), /Invalid id/);
+  assert.strictEqual(calls.length, 0);
+  assert.strictEqual(await cmdClose('42', undefined, request), vacancy);
+  assert.deepStrictEqual(calls[0], ['42/state/close', 'POST', {}]);
 });
