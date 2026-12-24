@@ -1,6 +1,6 @@
 # huntflow-tools
 
-[![CI](https://github.com/Da6ka/huntflow-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/Da6ka/huntflow-tools/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/release-v1.10.0-blue)](https://github.com/Da6ka/huntflow-tools/releases/latest)
+[![CI](https://github.com/Da6ka/huntflow-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/Da6ka/huntflow-tools/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/release-v1.10.1-blue)](https://github.com/Da6ka/huntflow-tools/releases/latest)
 
 Run your [Huntflow](https://huntflow.ru) recruiting day from the terminal instead of clicking through the web app. Pull up a vacancy's pipeline, check where a candidate stands, move someone forward or reject them with a reason, add a candidate straight from their CV. Type the commands yourself, or ask Claude Code or Codex to run the included skills in plain language.
 
@@ -12,7 +12,7 @@ This is an unofficial, personal project. It is not made by or affiliated with Hu
 - **Look things up fast.** Search applicants by name and narrow by vacancy, stage or tag. Read a candidate's details, resume, full stage history and comments. List rejection reasons, pipeline stages, tags, sources, divisions and the people on your account.
 - **Move candidates.** Advance someone to the next stage, or reject them with the right reason attached, in a single command. A comment can go on the stage change itself.
 - **Leave comments.** Add a personal note to a candidate, or a comment tied to a vacancy. Huntflow's API can't edit or delete a comment, so write them once.
-- **Create, update and close vacancies.** Open a new one with a deadline, headcount, salary and priority. Change the description, requirements, conditions, salary or state later, and close it with a reason. Every write has a `--dry-run` preview.
+- **Create, update and close vacancies.** Open a new one with a deadline, headcount, salary and priority. Change the description, requirements, conditions, salary or state later, and close it with a reason. Use `--dry-run` to preview `create-vacancy` and `update-vacancy`. The `close` command has no preview.
 - **Add a candidate from a CV.** Point it at a PDF and a vacancy; it reads the CV, creates the candidate, and files them at the stage you choose. You can set the source, tag, LinkedIn, GitHub, Telegram, location, a second email and a first comment in the same command. Handy for cold inbounds that skip your career page.
 - **Add a candidate without a CV.** Name, vacancy and a few links are enough, for example for a profile you found on LinkedIn.
 - **Attach a CV to someone already in your pipeline.** The public API only lets you add a resume when a candidate is first created. An advanced tool adds one to a record that already exists.
