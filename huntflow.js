@@ -371,17 +371,26 @@ async function cmdMove(applicantId, vacancyId, statusId, rejectionId = null, com
   return api(acct(`/applicants/${num(applicantId)}/vacancy`), method, JSON.stringify(body));
 }
 
-async function cmdClose(vacancyId, reasonId = null) {
-  const vacancy = Number(num(vacancyId));
-  const body = { state: 'CLOSED' };
-  if (reasonId != null && reasonId !== '') {
-    const reason = parseInt(reasonId, 10);
-    if (!Number.isInteger(reason)) throw new Error(`Invalid close reason id: ${reasonId}`);
-    body.close_reason = reason;
+async function cmdClose(vacancyId, reasonId = null, request = api) {
+  const path = acct(`/vacancies/${num(vacancyId)}`);
+  const body = {};
+  if (reasonId != null) {
+    const reason = Number(num(reasonId));
+    if (!Number.isSafeInteger(reason) || reason < 1) throw new Error('Invalid close reason id');
+    body.account_vacancy_close_reason = reason;
   }
-  // Partial update: only `state` (and optional close_reason) are sent, other
-  // fields are left untouched. Close reason is optional in this account.
-  return api(acct(`/vacancies/${vacancy}`), 'PATCH', JSON.stringify(body));
+  // The close endpoint returns 204. Only the vacancy log records the reason.
+  await request(`${path}/state/close`, 'POST', JSON.stringify(body));
+  const vacancy = await request(path);
+  if (vacancy.state !== 'CLOSED') throw new Error('Could not verify vacancy closure');
+  if (reasonId != null) {
+    const { items } = await request(`${path}/logs`);
+    const latest = items[0];
+    if (latest?.state !== 'CLOSED' || latest.account_vacancy_close_reason !== body.account_vacancy_close_reason) {
+      throw new Error('Vacancy closed, but the requested close reason was not confirmed in the log');
+    }
+  }
+  return vacancy;
 }
 
 // Update a vacancy's editable fields via PATCH. Partial: only the fields passed
@@ -1112,6 +1121,7 @@ if (require.main === module) {
   main();
 } else {
   module.exports = {
+    cmdClose,
     parseAddOpts,
     parseUpdateContactsOpts,
     parseCommentOpts,
